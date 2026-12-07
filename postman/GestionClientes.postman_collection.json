@@ -1,0 +1,1314 @@
+{
+  "info": {
+    "name": "Gestión de Clientes - API (Angular + .NET)",
+    "description": "Pruebas de la API: sesión con cookie segura validada desde el backend (tabla sesiones), CSRF/XSRF y procedimientos almacenados de clientes.\nEjecutar en orden (Run collection). Las contraseñas se toman de las variables de entorno adminPassword y consultaPassword (valores del archivo .env, nunca en la colección).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "xsrf",
+      "value": ""
+    },
+    {
+      "key": "cedula",
+      "value": ""
+    },
+    {
+      "key": "correoCliente",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Preparación",
+      "item": [
+        {
+          "name": "Salud de la API y la base",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/salud",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "salud"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Base conectada', () => pm.expect(pm.response.json().baseDatos).to.eql('Conectada'));",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Obtener token CSRF",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "csrf"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Crea la cookie XSRF-TOKEN', () => pm.expect(pm.cookies.has('XSRF-TOKEN')).to.be.true);",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Errores de inicio de sesión",
+      "item": [
+        {
+          "name": "Login sin X-XSRF-TOKEN -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"{{adminCorreo}}\",\n  \"contrasena\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Error en formato ProblemDetails', () => {",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  pm.expect(pm.response.json()).to.have.property('title');",
+                  "});",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login con datos inválidos -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"no-es-correo\",\n  \"contrasena\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error en formato ProblemDetails', () => {",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  pm.expect(pm.response.json()).to.have.property('title');",
+                  "});",
+                  "pm.test('Trae errores por campo', () => pm.expect(Object.keys(pm.response.json().errors).length).to.be.at.least(2));",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login con contraseña incorrecta -> 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"{{adminCorreo}}\",\n  \"contrasena\": \"incorrecta\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Error en formato ProblemDetails', () => {",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  pm.expect(pm.response.json()).to.have.property('title');",
+                  "});",
+                  "pm.test('Informa los intentos restantes', () => pm.expect(pm.response.json().intentosRestantes).to.be.a('number'));",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar clientes sin sesión -> 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Error en formato ProblemDetails', () => {",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  pm.expect(pm.response.json()).to.have.property('title');",
+                  "});",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validar sesión sin haber iniciado sesión -> 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/validar-sesion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "validar-sesion"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombreUsuario\": \"{{adminNombre}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Error en formato ProblemDetails', () => {",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  pm.expect(pm.response.json()).to.have.property('title');",
+                  "});",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Administrador: seleccionar e insertar",
+      "item": [
+        {
+          "name": "Login administrador -> 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"{{adminCorreo}}\",\n  \"contrasena\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const setCookie = pm.response.headers.filter((h) => h.key.toLowerCase() === 'set-cookie').map((h) => h.value.toLowerCase());",
+                  "const sesion = setCookie.find((c) => c.startsWith('yolandasesion='));",
+                  "pm.test('Cookie YolandaSesion HttpOnly; Secure; SameSite=Strict', () => {",
+                  "  pm.expect(sesion).to.include('httponly');",
+                  "  pm.expect(sesion).to.include('secure');",
+                  "  pm.expect(sesion).to.include('samesite=strict');",
+                  "});",
+                  "pm.test('Emite un XSRF-TOKEN nuevo para la sesión', () => pm.expect(setCookie.some((c) => c.startsWith('xsrf-token='))).to.be.true);",
+                  "pm.test('Devuelve el usuario sin la contraseña', () => {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.usuario.rol).to.eql('Administrador');",
+                  "  pm.expect(JSON.stringify(json)).to.not.include('contrasena');",
+                  "});",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Usuario de la sesión -> 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Es Yolanda Rivera', () => pm.expect(pm.response.json().usuario.nombre).to.eql('Yolanda Rivera'));",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validar sesión con el nombre de localStorage -> 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/validar-sesion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "validar-sesion"
+              ]
+            },
+            "description": "Angular envía el nombre que guardó en localStorage; el backend valida la sesión en la tabla sesiones.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombreUsuario\": \"{{adminNombre}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('El backend confirma la sesión', () => {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.valida).to.be.true;",
+                  "  pm.expect(json.usuario.nombre).to.eql(pm.environment.get('adminNombre'));",
+                  "  pm.expect(new Date(json.expiraUtc) > new Date()).to.be.true;",
+                  "  pm.expect(json).to.have.property('validadaUtc');",
+                  "});",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validar sesión sin nombre guardado -> 200 (lo devuelve el servidor)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/validar-sesion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "validar-sesion"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombreUsuario\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Devuelve el nombre para volver a guardarlo', () => pm.expect(pm.response.json().usuario.nombre).to.eql(pm.environment.get('adminNombre')));",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar clientes (fn_listar_clientes) -> 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Incluye a Yolanda Rivera', () => pm.expect(pm.response.json().some((c) => c.apellidos === 'Rivera')).to.be.true);",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buscar clientes -> 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes?buscar=rivera",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes"
+              ],
+              "query": [
+                {
+                  "key": "buscar",
+                  "value": "rivera"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Filtra por apellido', () => pm.response.json().forEach((c) => pm.expect((c.nombres + c.apellidos).toLowerCase()).to.include('rivera')));",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear cliente sin X-XSRF-TOKEN -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombres\": \"Ana Sofía\",\n  \"apellidos\": \"López Vaca\",\n  \"cedula\": \"{{cedula}}\",\n  \"correo\": \"{{correoCliente}}\",\n  \"telefono\": \"0998877665\",\n  \"direccion\": \"Av. Amazonas N23-45, Quito\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Error en formato ProblemDetails', () => {",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  pm.expect(pm.response.json()).to.have.property('title');",
+                  "});",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Cedula ecuatoriana valida y correo unicos en cada ejecucion",
+                  "const provincia = String(Math.floor(Math.random() * 24) + 1).padStart(2, '0');",
+                  "let base = provincia + String(Math.floor(Math.random() * 6));",
+                  "while (base.length < 9) base += String(Math.floor(Math.random() * 10));",
+                  "const coef = [2, 1, 2, 1, 2, 1, 2, 1, 2];",
+                  "const suma = coef.reduce((t, c, i) => { const p = Number(base[i]) * c; return t + (p > 9 ? p - 9 : p); }, 0);",
+                  "pm.collectionVariables.set('cedula', base + ((10 - (suma % 10)) % 10));",
+                  "pm.collectionVariables.set('correoCliente', 'cliente.' + Date.now() + '@correo.com');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear cliente con datos inválidos -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombres\": \"A1\",\n  \"apellidos\": \"\",\n  \"cedula\": \"1234567890\",\n  \"correo\": \"x\",\n  \"telefono\": \"12\",\n  \"direccion\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error en formato ProblemDetails', () => {",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  pm.expect(pm.response.json()).to.have.property('title');",
+                  "});",
+                  "pm.test('Marca cédula y teléfono', () => { const e = pm.response.json().errors; pm.expect(e).to.have.property('cedula'); pm.expect(e).to.have.property('telefono'); });",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear cliente (sp_insertar_cliente) -> 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombres\": \"Ana Sofía\",\n  \"apellidos\": \"López Vaca\",\n  \"cedula\": \"{{cedula}}\",\n  \"correo\": \"{{correoCliente}}\",\n  \"telefono\": \"0998877665\",\n  \"direccion\": \"Av. Amazonas N23-45, Quito\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Devuelve el id y la fecha de registro', () => { const c = pm.response.json(); pm.expect(c.id).to.be.above(0); pm.expect(c.fechaRegistro).to.be.a('string'); });",
+                  "pm.test('Encabezado Location', () => pm.expect(pm.response.headers.has('Location')).to.be.true);",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear el mismo cliente otra vez -> 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombres\": \"Ana Sofía\",\n  \"apellidos\": \"López Vaca\",\n  \"cedula\": \"{{cedula}}\",\n  \"correo\": \"{{correoCliente}}\",\n  \"telefono\": \"0998877665\",\n  \"direccion\": \"Av. Amazonas N23-45, Quito\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Error en formato ProblemDetails', () => {",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  pm.expect(pm.response.json()).to.have.property('title');",
+                  "});",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cerrar sesión -> 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Después de cerrar sesión -> 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Error en formato ProblemDetails', () => {",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  pm.expect(pm.response.json()).to.have.property('title');",
+                  "});",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validar sesión después del logout -> 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/validar-sesion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "validar-sesion"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombreUsuario\": \"{{adminNombre}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Error en formato ProblemDetails', () => {",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  pm.expect(pm.response.json()).to.have.property('title');",
+                  "});",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Rol Consulta",
+      "item": [
+        {
+          "name": "Login consulta -> 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"{{consultaCorreo}}\",\n  \"contrasena\": \"{{consultaPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consulta puede listar -> 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consulta no puede insertar -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombres\": \"Ana Sofía\",\n  \"apellidos\": \"López Vaca\",\n  \"cedula\": \"{{cedula}}\",\n  \"correo\": \"{{correoCliente}}\",\n  \"telefono\": \"0998877665\",\n  \"direccion\": \"Av. Amazonas N23-45, Quito\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Error en formato ProblemDetails', () => {",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  pm.expect(pm.response.json()).to.have.property('title');",
+                  "});",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Cedula ecuatoriana valida y correo unicos en cada ejecucion",
+                  "const provincia = String(Math.floor(Math.random() * 24) + 1).padStart(2, '0');",
+                  "let base = provincia + String(Math.floor(Math.random() * 6));",
+                  "while (base.length < 9) base += String(Math.floor(Math.random() * 10));",
+                  "const coef = [2, 1, 2, 1, 2, 1, 2, 1, 2];",
+                  "const suma = coef.reduce((t, c, i) => { const p = Number(base[i]) * c; return t + (p > 9 ? p - 9 : p); }, 0);",
+                  "pm.collectionVariables.set('cedula', base + ((10 - (suma % 10)) % 10));",
+                  "pm.collectionVariables.set('correoCliente', 'cliente.' + Date.now() + '@correo.com');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cerrar sesión consulta -> 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. localStorage alterado",
+      "item": [
+        {
+          "name": "Login administrador -> 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"{{adminCorreo}}\",\n  \"contrasena\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validar con un nombre que no es el de la sesión -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrf}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/validar-sesion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "validar-sesion"
+              ]
+            },
+            "description": "Simula que alguien cambió el nombre en el localStorage. El backend responde 403 y cierra la sesión.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombreUsuario\": \"Otra Persona\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Error en formato ProblemDetails', () => {",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  pm.expect(pm.response.json()).to.have.property('title');",
+                  "});",
+                  "pm.test('Explica que la sesión no corresponde', () => pm.expect(pm.response.json().title).to.eql('La sesión no corresponde al usuario guardado'));",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "La sesión quedó cerrada -> 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Error en formato ProblemDetails', () => {",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  pm.expect(pm.response.json()).to.have.property('title');",
+                  "});",
+                  "const token = pm.cookies.get('XSRF-TOKEN');",
+                  "if (token) pm.collectionVariables.set('xsrf', token);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

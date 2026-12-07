@@ -1,0 +1,212 @@
+=====================================================================
+  INSTRUCCIONES DE DESPLIEGUE - LOGIN CON LOCALSTORAGE Y SESION
+  VALIDADA DESDE EL BACKEND
+  ANGULAR 20 + ASP.NET CORE (.NET 10) + POSTGRESQL
+  Semana 6 - Tarea 1 - Yolanda Rivera
+=====================================================================
+
+QUE HACE EL SISTEMA
+-------------------
+1. Login simple en Angular contra una API .NET.
+2. Al iniciar sesion, Angular GUARDA EL NOMBRE DEL USUARIO EN
+   localStorage (clave: gc_nombre_usuario).
+3. La SESION SE VALIDA DESDE EL BACKEND:
+   - Cada sesion queda registrada en la tabla "sesiones" de
+     PostgreSQL (se guarda el hash SHA-256 de su identificador).
+   - Angular llama a POST /api/auth/validar-sesion enviando el nombre
+     del localStorage. El backend confirma que la sesion sigue vigente
+     y que ese nombre corresponde al usuario de la sesion.
+   - Angular valida: al abrir la app, al entrar a cada pagina
+     protegida, cada minuto, al volver a la pestana y con el boton
+     "Validar sesion ahora".
+   - Si alguien cambia el nombre en el localStorage, el backend
+     responde 403, cierra la sesion y Angular vuelve al login.
+   - Al cerrar sesion se borra el localStorage; si se cierra en otra
+     pestana, esta tambien vuelve al login.
+4. Con la sesion iniciada se listan e insertan clientes mediante
+   procedimientos almacenados.
+
+En localStorage SOLO se guarda el nombre: nunca tokens ni
+contrasenas. La sesion real viaja en la cookie "YolandaSesion"
+(HttpOnly, Secure, SameSite=Strict), que JavaScript no puede leer.
+
+
+SEGURIDAD IMPLEMENTADA (PUNTOS 1 A 5 DE LA RUBRICA)
+---------------------------------------------------
+- Rutas protegidas (guards), logout que cierra la sesion en la base y
+  borra la cookie y el localStorage.
+- Credenciales invalidas: 401 con los intentos restantes. 5 intentos
+  fallidos bloquean la cuenta 5 minutos (429).
+- La sesion expira tras 20 minutos sin actividad (configurable). Las
+  verificaciones automaticas no cuentan como actividad.
+- Sesion regenerada en cada login; proteccion CSRF/XSRF; Angular usa
+  withCredentials.
+- Arquitectura en capas en .NET (Controllers, Services, Repositories)
+  y en Angular (servicios, interceptores, guards, estado centralizado).
+- Formularios reactivos con mensajes claros y accesibles.
+- Codigos HTTP 200, 201, 400, 401, 403, 409 y 429 con formato
+  ProblemDetails.
+- Ninguna contrasena esta en el codigo: todo sale del archivo .env.
+
+
+CONTENIDO DE LA ENTREGA (carpeta tarea_6)
+-----------------------------------------
+ |-- INSTRUCCIONES_DESPLIEGUE.txt   Este archivo.
+ |-- README.md                      Documentacion (con demo).
+ |-- .env.example                   Plantilla de configuracion.
+ |-- database/
+ |    |-- 00_crear_base_datos.sql   Crea la base gestion_clientes.
+ |    |-- 01_esquema.sql            Tablas usuarios, clientes, sesiones.
+ |    |-- 02_procedimientos.sql     Procedimientos almacenados.
+ |    |-- 03_datos.sql              5 clientes (incluye Yolanda Rivera).
+ |    `-- SCRIPT_BASE_DATOS_GESTION_CLIENTES.sql
+ |                                  Script unico (01 + 02 + 03).
+ |-- backend/                       API .NET y pruebas xUnit.
+ |    `-- GestionClientes.Api/GestionClientes.Api.http
+ |                                  Pruebas manuales de la API.
+ |-- frontend/                      Angular.
+ |-- postman/                       Coleccion y entorno de Postman.
+ `-- docs/                          demo.gif (demostracion breve).
+
+
+REQUISITOS
+----------
+1. PostgreSQL 15 o superior y pgAdmin.
+2. SDK de .NET 10        (comprobar:  dotnet --list-sdks  -> 10.x)
+   o Visual Studio 2026 con "Desarrollo de ASP.NET y web".
+3. Node.js 22            (comprobar:  node --version)
+4. Google Chrome, Edge o Firefox.
+
+
+PASO 1 - CREAR LA BASE DE DATOS
+-------------------------------
+En pgAdmin, abrir el Query Tool sobre la base "postgres" y ejecutar:
+   database\00_crear_base_datos.sql
+
+
+PASO 2 - CREAR TABLAS, PROCEDIMIENTOS Y DATOS
+---------------------------------------------
+Seleccionar la base "gestion_clientes", abrir el Query Tool y ejecutar
+(F5) el script unico:
+   database\SCRIPT_BASE_DATOS_GESTION_CLIENTES.sql
+
+Comprobar:
+   SELECT * FROM fn_listar_clientes(NULL);    -> 5 clientes
+   SELECT * FROM sesiones;                     -> vacia (se llena al
+                                                  iniciar sesion)
+
+
+PASO 3 - CONFIGURAR LAS CONTRASENAS (.env)
+------------------------------------------
+1. En la carpeta tarea_6, copiar .env.example como .env
+      En PowerShell:   copy .env.example .env
+2. Abrir .env con el Bloc de notas y completar:
+      POSTGRES_PASSWORD=la contrasena del usuario postgres
+      SEED_ADMIN_PASSWORD=una contrasena para Yolanda Rivera
+      SEED_CONSULTA_PASSWORD=una contrasena para el usuario Consulta
+   Si PostgreSQL no usa el puerto 5432, cambiar DB_PORT.
+3. Guardar.
+
+
+PASO 4 - EJECUTAR LA API .NET
+-----------------------------
+En una terminal, dentro de la carpeta tarea_6:
+
+   dotnet dev-certs https --trust
+   dotnet run --project backend/GestionClientes.Api --launch-profile https
+
+(el primer comando instala el certificado HTTPS de desarrollo; Windows
+pide confirmar con "Si").
+
+La API queda en https://localhost:7182. Comprobar en el navegador:
+   https://localhost:7182/api/salud   ->  "Saludable"
+
+Al arrancar, la API crea los usuarios con las contrasenas del .env:
+   yolanda.rivera@gestion.local   (Administrador)
+   consulta@gestion.local         (Consulta)
+
+Con Visual Studio: abrir backend\GestionClientes.slnx, elegir el
+perfil "https" y presionar F5.
+
+
+PASO 5 - EJECUTAR ANGULAR
+-------------------------
+En OTRA terminal, dentro de la carpeta frontend:
+
+   npm install
+   npm start
+
+Abrir en el navegador:   http://localhost:4200
+
+
+PASO 6 - PROBAR LA TAREA
+------------------------
+1. Iniciar sesion con:
+      Correo:      yolanda.rivera@gestion.local
+      Contrasena:  la de SEED_ADMIN_PASSWORD en .env
+2. Aparece "Bienvenida YOLANDA" y el panel "Tu sesion":
+      - Nombre en localStorage: Yolanda Rivera
+      - Validada por el servidor: Si, a las HH:MM:SS
+3. Ver el localStorage: F12 > Application > Local Storage >
+   http://localhost:4200 > gc_nombre_usuario = Yolanda Rivera
+4. Boton "Validar sesion ahora": el servidor confirma la sesion.
+5. En pgAdmin:  SELECT * FROM sesiones;  muestra la sesion abierta.
+6. Probar la validacion del backend: en F12 > Application > Local
+   Storage cambiar el valor de gc_nombre_usuario por otro nombre y
+   recargar (F5). El backend rechaza la sesion (403), la cierra y la
+   app vuelve al login con un aviso.
+7. Abrir la app en dos pestanas y cerrar sesion en una: la otra vuelve
+   sola al login.
+8. "Cerrar sesion": el localStorage queda vacio y en la tabla
+   sesiones la columna "cerrada" tiene la fecha.
+
+
+PRUEBAS
+-------
+1. Pruebas de la API (xUnit, 59 pruebas, no necesitan base de datos):
+      dotnet test backend/GestionClientes.slnx
+
+2. Pruebas de Angular (Jasmine/Karma, 31 pruebas, requiere Chrome),
+   dentro de la carpeta frontend:
+      npx ng test --watch=false --browsers=ChromeHeadless
+
+3. Postman (27 peticiones, 56 aserciones), con la API en ejecucion:
+   - Import > postman\GestionClientes.postman_collection.json y
+     postman\GestionClientes.postman_environment.json
+   - En el entorno escribir adminPassword y consultaPassword (las del
+     .env). Settings > General > desactivar "SSL certificate
+     verification" (certificado de desarrollo).
+   - Seleccionar el entorno y "Run collection".
+
+4. Archivo .http (Visual Studio o VS Code con REST Client):
+      backend\GestionClientes.Api\GestionClientes.Api.http
+
+
+SOLUCION DE PROBLEMAS
+---------------------
+- "password authentication failed for user postgres":
+     revisar POSTGRES_PASSWORD y DB_PORT en .env.
+- "database gestion_clientes does not exist":  falta el Paso 1.
+- "function fn_validar_sesion does not exist" o
+  "relation sesiones does not exist":
+     falta el Paso 2 (ejecutarlo sobre la base gestion_clientes).
+- "Correo o contrasena incorrectos" con la clave correcta:
+     los usuarios se crean la PRIMERA vez que arranca la API. Si se
+     cambio SEED_ADMIN_PASSWORD despues, se mantiene la anterior. Para
+     crearlos de nuevo, en pgAdmin:  DELETE FROM usuarios;  y volver a
+     iniciar la API.
+- "Cuenta bloqueada temporalmente": 5 intentos fallidos; esperar 5
+     minutos (la pantalla muestra la cuenta regresiva).
+- "Tu sesion expiro": 20 minutos sin actividad; iniciar sesion de
+     nuevo.
+- "Los datos de sesion guardados en este navegador no eran validos":
+     el nombre del localStorage fue modificado; iniciar sesion de
+     nuevo.
+- Error 500 "not an SSL request": ejecutar la API con el perfil https
+     (--launch-profile https).
+- Angular muestra "No se pudo conectar con el servidor": la API no
+     esta en ejecucion (Paso 4).
+- "Port 4200 is already in use":
+     npm start -- --port 4300   y abrir http://localhost:4300
+- "dotnet no se reconoce como un comando" o "npm no se reconoce":
+     falta instalar el SDK de .NET 10 o Node.js.
