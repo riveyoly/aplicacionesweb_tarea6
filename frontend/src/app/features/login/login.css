@@ -1,0 +1,28 @@
+.fondo-login {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background:
+    radial-gradient(circle at 15% 20%, rgba(242, 140, 40, 0.18), transparent 40%),
+    linear-gradient(160deg, var(--gris-oscuro), #3b4148);
+}
+.tarjeta-login {
+  width: 100%;
+  max-width: 420px;
+  padding: 2.25rem 2rem;
+  border-radius: 1rem;
+  background: #fff;
+  border-top: 5px solid var(--naranja);
+}
+.logo {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 0.85rem;
+  background: var(--naranja);
+  color: #fff;
+  font-weight: 700;
+  font-size: 1.2rem;
+}

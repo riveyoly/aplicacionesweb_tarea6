@@ -1,0 +1,85 @@
+<div class="container py-4">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+    <div>
+      <h1 class="h3 mb-0">Clientes</h1>
+      <p class="text-body-secondary mb-0 small" aria-live="polite">
+        @if (!store.cargando() && !store.error()) {
+          {{ store.total() }} cliente(s){{ store.busqueda() ? ' encontrados para "' + store.busqueda() + '"' : '' }}
+        }
+      </p>
+    </div>
+    @if (sesion.esAdministrador()) {
+      <a routerLink="/clientes/nuevo" class="btn btn-primary">+ Nuevo cliente</a>
+    }
+  </div>
+
+  <form class="row g-2 mb-3" role="search" (ngSubmit)="buscar()">
+    <div class="col-sm-8 col-md-6">
+      <label for="buscar" class="visually-hidden">Buscar por nombre, apellido o cédula</label>
+      <input
+        id="buscar"
+        type="search"
+        class="form-control"
+        placeholder="Buscar por nombre, apellido o cédula"
+        [formControl]="busqueda"
+        maxlength="80"
+      />
+    </div>
+    <div class="col-auto">
+      <button type="submit" class="btn btn-outline-primary" [disabled]="store.cargando()">Buscar</button>
+    </div>
+    @if (store.busqueda()) {
+      <div class="col-auto">
+        <button type="button" class="btn btn-link" (click)="limpiar()">Quitar filtro</button>
+      </div>
+    }
+  </form>
+
+  @if (store.cargando()) {
+    <div class="text-center py-5" role="status">
+      <div class="spinner-border text-primary" aria-hidden="true"></div>
+      <p class="mt-2 mb-0">Cargando clientes…</p>
+    </div>
+  } @else if (store.error(); as error) {
+    <div class="alert alert-danger d-flex align-items-center justify-content-between" role="alert">
+      <span>{{ error }}</span>
+      <button type="button" class="btn btn-sm btn-outline-danger" (click)="recargar()">Reintentar</button>
+    </div>
+  } @else if (store.vacio()) {
+    <div class="alert alert-secondary" role="status">
+      No hay clientes{{ store.busqueda() ? ' que coincidan con la búsqueda' : ' registrados' }}.
+    </div>
+  } @else {
+    <div class="table-responsive shadow-sm rounded">
+      <table class="table table-hover align-middle mb-0">
+        <caption class="visually-hidden">Lista de clientes</caption>
+        <thead class="table-dark">
+          <tr>
+            <th scope="col">#</th>
+            <th scope="col">Nombres</th>
+            <th scope="col">Apellidos</th>
+            <th scope="col">Cédula</th>
+            <th scope="col">Correo</th>
+            <th scope="col">Teléfono</th>
+            <th scope="col">Dirección</th>
+            <th scope="col">Registro</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (cliente of store.clientes(); track cliente.id; let i = $index) {
+            <tr>
+              <td>{{ i + 1 }}</td>
+              <td>{{ cliente.nombres }}</td>
+              <td>{{ cliente.apellidos }}</td>
+              <td class="font-monospace">{{ cliente.cedula }}</td>
+              <td>{{ cliente.correo }}</td>
+              <td>{{ cliente.telefono }}</td>
+              <td>{{ cliente.direccion }}</td>
+              <td class="text-nowrap">{{ cliente.fechaRegistro | date: 'dd/MM/yyyy HH:mm' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

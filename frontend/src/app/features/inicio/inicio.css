@@ -1,0 +1,24 @@
+.portada {
+  background: linear-gradient(135deg, var(--gris-oscuro) 0%, #464d55 100%);
+  color: #fff;
+  border-bottom: 4px solid var(--naranja);
+}
+.etiqueta {
+  color: var(--naranja);
+  letter-spacing: 0.08em;
+  font-weight: 600;
+}
+.tarjeta {
+  border: 0;
+  border-left: 4px solid var(--naranja);
+  box-shadow: 0 0.25rem 1rem rgba(0, 0, 0, 0.06);
+}
+.tarjeta-sesion {
+  border: 0;
+  border-top: 4px solid var(--naranja);
+  box-shadow: 0 0.25rem 1rem rgba(0, 0, 0, 0.06);
+}
+.datos-sesion dt {
+  font-weight: 500;
+  color: var(--bs-secondary-color);
+}

@@ -1,0 +1,24 @@
+.barra {
+  background: var(--gris-oscuro);
+  border-bottom: 3px solid var(--naranja);
+}
+.marca-icono {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin-right: 0.35rem;
+  border-radius: 0.5rem;
+  background: var(--naranja);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.nav-link.active {
+  color: #fff !important;
+  box-shadow: inset 0 -2px 0 var(--naranja);
+}
+.rol {
+  background: var(--naranja);
+  font-weight: 500;
+}

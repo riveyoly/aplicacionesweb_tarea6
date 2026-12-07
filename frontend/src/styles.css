@@ -1,0 +1,53 @@
+/* Paleta gris + naranja (misma línea visual de las tareas anteriores) */
+:root {
+  --naranja: #e0701b;
+  --naranja-oscuro: #b85a12;
+  --gris-oscuro: #2f343a;
+  --bs-primary: #e0701b;
+  --bs-primary-rgb: 224, 112, 27;
+  --bs-link-color: #b85a12;
+  --bs-link-color-rgb: 184, 90, 18;
+  --bs-link-hover-color: #8f450d;
+  --bs-body-bg: #f5f6f8;
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--naranja);
+  --bs-btn-border-color: var(--naranja);
+  --bs-btn-hover-bg: var(--naranja-oscuro);
+  --bs-btn-hover-border-color: var(--naranja-oscuro);
+  --bs-btn-active-bg: #8f450d;
+  --bs-btn-active-border-color: #8f450d;
+  --bs-btn-disabled-bg: #e9a46e;
+  --bs-btn-disabled-border-color: #e9a46e;
+  --bs-btn-focus-shadow-rgb: 224, 112, 27;
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--naranja-oscuro);
+  --bs-btn-border-color: var(--naranja);
+  --bs-btn-hover-bg: var(--naranja);
+  --bs-btn-hover-border-color: var(--naranja);
+  --bs-btn-active-bg: var(--naranja-oscuro);
+  --bs-btn-active-border-color: var(--naranja-oscuro);
+  --bs-btn-focus-shadow-rgb: 224, 112, 27;
+}
+
+.form-control:focus {
+  border-color: #eea566;
+  box-shadow: 0 0 0 0.25rem rgba(224, 112, 27, 0.25);
+}
+
+.spinner-border.text-primary {
+  color: var(--naranja) !important;
+}
+
+.formulario-angosto {
+  max-width: 760px;
+}
+
+/* Foco visible al navegar con teclado */
+:focus-visible {
+  outline: 3px solid rgba(224, 112, 27, 0.6);
+  outline-offset: 2px;
+}

@@ -1,0 +1,60 @@
+<nav class="navbar navbar-expand-md navbar-dark barra" aria-label="Navegación principal">
+  <div class="container">
+    <a class="navbar-brand fw-semibold" routerLink="/inicio">
+      <span class="marca-icono" aria-hidden="true">GC</span> Gestión de Clientes
+    </a>
+
+    <button
+      class="navbar-toggler"
+      type="button"
+      aria-controls="menu-principal"
+      [attr.aria-expanded]="menuAbierto()"
+      aria-label="Abrir menú"
+      (click)="menuAbierto.set(!menuAbierto())"
+    >
+      <span class="navbar-toggler-icon"></span>
+    </button>
+
+    <div class="collapse navbar-collapse" id="menu-principal" [class.show]="menuAbierto()">
+      <ul class="navbar-nav me-auto">
+        <li class="nav-item">
+          <a class="nav-link" routerLink="/inicio" routerLinkActive="active" ariaCurrentWhenActive="page">Inicio</a>
+        </li>
+        <li class="nav-item">
+          <a
+            class="nav-link"
+            routerLink="/clientes"
+            routerLinkActive="active"
+            [routerLinkActiveOptions]="{ exact: true }"
+            ariaCurrentWhenActive="page"
+            >Clientes</a
+          >
+        </li>
+        @if (sesion.esAdministrador()) {
+          <li class="nav-item">
+            <a class="nav-link" routerLink="/clientes/nuevo" routerLinkActive="active" ariaCurrentWhenActive="page"
+              >Nuevo cliente</a
+            >
+          </li>
+        }
+      </ul>
+
+      @if (sesion.usuario(); as usuario) {
+        <div class="d-flex align-items-center gap-3 text-white">
+          <span class="small">
+            <span class="d-block fw-semibold">{{ usuario.nombre }}</span>
+            <span class="badge rol">{{ usuario.rol }}</span>
+          </span>
+          <button
+            type="button"
+            class="btn btn-outline-light btn-sm"
+            (click)="cerrarSesion()"
+            [disabled]="cerrando()"
+          >
+            {{ cerrando() ? 'Cerrando…' : 'Cerrar sesión' }}
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+</nav>

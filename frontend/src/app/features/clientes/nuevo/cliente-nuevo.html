@@ -1,0 +1,55 @@
+<div class="container py-4 formulario-angosto">
+  <nav aria-label="Ruta de navegación">
+    <ol class="breadcrumb">
+      <li class="breadcrumb-item"><a routerLink="/clientes">Clientes</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Nuevo cliente</li>
+    </ol>
+  </nav>
+
+  <h1 class="h3 mb-1">Registrar cliente</h1>
+  <p class="text-body-secondary">Todos los campos son obligatorios.</p>
+
+  @if (errorGeneral()) {
+    <div #resumen class="alert alert-danger" role="alert" tabindex="-1">{{ errorGeneral() }}</div>
+  }
+
+  <form [formGroup]="formulario" (ngSubmit)="guardar()" novalidate class="card card-body shadow-sm">
+    <div class="row g-3">
+      @for (campo of campos; track campo.nombre) {
+        <div [class]="campo.nombre === 'direccion' ? 'col-12' : 'col-md-6'">
+          <label [for]="campo.nombre" class="form-label">{{ campo.etiqueta }}</label>
+          <input
+            [id]="campo.nombre"
+            [type]="campo.tipo"
+            class="form-control"
+            [formControlName]="campo.nombre"
+            [attr.autocomplete]="campo.autocompletar"
+            [attr.maxlength]="campo.max"
+            [attr.inputmode]="campo.nombre === 'cedula' || campo.nombre === 'telefono' ? 'numeric' : null"
+            [class.is-invalid]="invalido(campo.nombre)"
+            [class.is-valid]="valido(campo.nombre)"
+            [attr.aria-invalid]="invalido(campo.nombre)"
+            [attr.aria-describedby]="campo.nombre + '-ayuda ' + campo.nombre + '-error'"
+            required
+          />
+          <div [id]="campo.nombre + '-ayuda'" class="form-text">{{ campo.ayuda }}</div>
+          <div [id]="campo.nombre + '-error'" class="invalid-feedback">
+            {{ invalido(campo.nombre) ? mensajeError(formulario.controls[campo.nombre]) : '' }}
+          </div>
+        </div>
+      }
+    </div>
+
+    <div class="d-flex gap-2 mt-4">
+      <button type="submit" class="btn btn-primary" [disabled]="formulario.invalid || guardando()">
+        @if (guardando()) {
+          <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+          Guardando…
+        } @else {
+          Guardar cliente
+        }
+      </button>
+      <a routerLink="/clientes" class="btn btn-outline-secondary">Cancelar</a>
+    </div>
+  </form>
+</div>

@@ -1,0 +1,84 @@
+<section class="portada">
+  <div class="container py-5">
+    <p class="text-uppercase small mb-2 etiqueta">Gestión de Clientes</p>
+    <h1 class="display-5 fw-bold mb-3">Bienvenida YOLANDA</h1>
+    @if (sesion.usuario(); as usuario) {
+      <p class="lead mb-1">Hola, {{ usuario.nombre }}. Ingresaste como <strong>{{ usuario.rol }}</strong>.</p>
+      @if (sesion.expiraUtc(); as expira) {
+        <p class="small mb-0 text-white-50">
+          Tu sesión vence a las {{ expira | date: 'HH:mm' }} si no hay actividad.
+        </p>
+      }
+    }
+  </div>
+</section>
+
+<div class="container py-4">
+  <section class="card tarjeta-sesion mb-4" aria-labelledby="titulo-sesion">
+    <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+      <div>
+        <h2 id="titulo-sesion" class="h5 card-title mb-2">Tu sesión</h2>
+        <dl class="row small mb-0 datos-sesion">
+          <dt class="col-auto">Nombre en localStorage</dt>
+          <dd class="col-auto mb-1">
+            <strong>{{ sesion.nombreGuardado() ?? '—' }}</strong>
+            <span class="text-body-secondary ms-1">(clave <code>{{ claveLocalStorage }}</code>)</span>
+          </dd>
+          <dt class="col-auto">Validada por el servidor</dt>
+          <dd class="col-auto mb-1" aria-live="polite">
+            @if (sesion.ultimaValidacionUtc(); as validada) {
+              <span class="text-success fw-semibold">Sí</span>, a las {{ validada | date: 'HH:mm:ss' }}
+            } @else {
+              Pendiente
+            }
+          </dd>
+        </dl>
+      </div>
+      <button
+        type="button"
+        class="btn btn-outline-primary"
+        (click)="validarAhora()"
+        [disabled]="validando()"
+      >
+        @if (validando()) {
+          <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+          Validando…
+        } @else {
+          Validar sesión ahora
+        }
+      </button>
+    </div>
+  </section>
+
+  <div class="row g-4">
+    <div class="col-md-6">
+      <article class="card h-100 tarjeta">
+        <div class="card-body">
+          <h2 class="h5 card-title">Clientes</h2>
+          <p class="card-text text-body-secondary">
+            Consulta la tabla de clientes y búscalos por nombre, apellido o cédula.
+          </p>
+          <a routerLink="/clientes" class="btn btn-primary">Ver clientes</a>
+        </div>
+      </article>
+    </div>
+
+    <div class="col-md-6">
+      <article class="card h-100 tarjeta">
+        <div class="card-body">
+          <h2 class="h5 card-title">Registrar cliente</h2>
+          @if (sesion.esAdministrador()) {
+            <p class="card-text text-body-secondary">
+              Agrega un cliente nuevo. Los datos se validan antes de guardarse.
+            </p>
+            <a routerLink="/clientes/nuevo" class="btn btn-outline-primary">Nuevo cliente</a>
+          } @else {
+            <p class="card-text text-body-secondary mb-0">
+              Tu rol es de solo consulta. Pide a un administrador que registre los clientes.
+            </p>
+          }
+        </div>
+      </article>
+    </div>
+  </div>
+</div>

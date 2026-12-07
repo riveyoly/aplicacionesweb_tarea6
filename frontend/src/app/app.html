@@ -1,0 +1,11 @@
+<a class="saltar visually-hidden-focusable" href="#contenido">Saltar al contenido</a>
+
+@if (sesion.autenticado()) {
+  <app-navbar />
+}
+
+<main id="contenido" tabindex="-1">
+  <router-outlet />
+</main>
+
+<app-notificaciones />
