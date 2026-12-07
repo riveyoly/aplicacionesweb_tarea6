@@ -1,0 +1,123 @@
+### =====================================================================
+### Pruebas manuales de la API (Visual Studio / VS Code REST Client)
+### Ejecutar en orden. Las cookies se guardan entre peticiones.
+### Variables: la contrasena se escribe en http-client.env.json (no versionado)
+### o se reemplaza a mano en {{password}} al probar.
+### =====================================================================
+@base = https://localhost:7182
+@correo = yolanda.rivera@gestion.local
+
+### 1) Estado de la API y la base de datos -> 200
+GET {{base}}/api/salud
+
+### 2) Pedir el token CSRF -> 200 (crea la cookie XSRF-TOKEN)
+# @name csrf
+GET {{base}}/api/auth/csrf
+
+### 3) Login SIN encabezado X-XSRF-TOKEN -> 403
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{ "correo": "{{correo}}", "contrasena": "{{password}}" }
+
+### 4) Login con datos invalidos -> 400
+### Copiar el valor de la cookie XSRF-TOKEN en {{xsrf}}
+POST {{base}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{ "correo": "no-es-correo", "contrasena": "" }
+
+### 5) Login con contrasena incorrecta -> 401 (intentosRestantes)
+POST {{base}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{ "correo": "{{correo}}", "contrasena": "incorrecta" }
+
+### 6) Login correcto -> 200 (crea la cookie YolandaSesion y un XSRF-TOKEN nuevo)
+POST {{base}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{ "correo": "{{correo}}", "contrasena": "{{password}}" }
+
+### 7) Usuario de la sesion -> 200
+GET {{base}}/api/auth/me
+
+### 7a) Validar la sesion desde el backend con el nombre de localStorage -> 200
+POST {{base}}/api/auth/validar-sesion
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{ "nombreUsuario": "Yolanda Rivera" }
+
+### 7b) Validar sin nombre guardado -> 200 (el servidor devuelve el nombre)
+POST {{base}}/api/auth/validar-sesion
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{ "nombreUsuario": null }
+
+### 8) Listar clientes -> 200
+GET {{base}}/api/clientes
+
+### 9) Buscar clientes -> 200
+GET {{base}}/api/clientes?buscar=rivera
+
+### 10) Crear cliente (usar el XSRF-TOKEN nuevo) -> 201
+POST {{base}}/api/clientes
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "nombres": "Ana Sofia",
+  "apellidos": "Lopez Vaca",
+  "cedula": "1709876542",
+  "correo": "ana.lopez@correo.com",
+  "telefono": "0998877665",
+  "direccion": "Av. Amazonas N23-45, Quito"
+}
+
+### 11) Crear el mismo cliente otra vez -> 409
+POST {{base}}/api/clientes
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "nombres": "Ana Sofia",
+  "apellidos": "Lopez Vaca",
+  "cedula": "1709876542",
+  "correo": "otra@correo.com",
+  "telefono": "0998877665",
+  "direccion": "Av. Amazonas N23-45, Quito"
+}
+
+### 12) Crear cliente con datos invalidos -> 400
+POST {{base}}/api/clientes
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{ "nombres": "A1", "apellidos": "", "cedula": "1234567890", "correo": "x", "telefono": "12", "direccion": "" }
+
+### 13) Cerrar sesion -> 200
+POST {{base}}/api/auth/logout
+X-XSRF-TOKEN: {{xsrf}}
+
+### 14) Despues del logout -> 401
+GET {{base}}/api/clientes
+
+### 15) Validar la sesion despues del logout -> 401
+POST {{base}}/api/auth/validar-sesion
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{ "nombreUsuario": "Yolanda Rivera" }
+
+### 16) (Iniciar sesion de nuevo con el paso 6) Nombre alterado en localStorage -> 403
+### El backend cierra la sesion; despues GET /api/auth/me responde 401.
+POST {{base}}/api/auth/validar-sesion
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{ "nombreUsuario": "Otra Persona" }
